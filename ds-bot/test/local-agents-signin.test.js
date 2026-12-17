@@ -241,12 +241,12 @@ test('OpenCode reports a sign-in check and shows its Sign in button (#2918)', ()
   assert.equal(shortVersion('1.5.9'), '1.5.9')
 })
 
-test('Antigravity with unknown sign-in renders its logo, Sign in button, no state label, and copies agy acp --login', async () => {
-  assert.equal(ENGINES['local-antigravity'].signIn, 'agy acp --login')
+test('Antigravity with unknown sign-in renders its logo, Sign in button, no state label, and copies agy login', async () => {
+  assert.equal(ENGINES['local-antigravity'].signIn, 'agy login')
   const written = []
   nav.clipboard = { writeText: async (value) => { written.push(value) } }
   props = {
-    agent: { route: 'local-antigravity', name: 'Antigravity', path: '/usr/local/bin/agy', version: '1.5.9', signIn: 'agy acp --login', signedIn: null },
+    agent: { route: 'local-antigravity', name: 'Antigravity', path: '/usr/local/bin/agy', version: '1.5.9', signIn: 'agy login', signedIn: null },
     Row,
   }
   render()
@@ -258,7 +258,7 @@ test('Antigravity with unknown sign-in renders its logo, Sign in button, no stat
   assert.equal(text(ver), '1.5.9')
   click('Sign in')
   await flush()
-  assert.deepEqual(written, ['agy acp --login'])
+  assert.deepEqual(written, ['agy login'])
 })
 
 test('a CLI with no sign-in check shows Sign-in unknown instead of looking signed out (#2648)', () => {
@@ -304,16 +304,26 @@ test('Antigravity detects sign-in via macOS Keychain, Windows Credential Manager
   assert.equal(await probeSignIn(agy, signedIn, { home: emptyHome, platform: 'darwin', spawnKeychain: hit, spawnWinCred: winHit }), true)
   const [file, args, options] = hit.mock.calls[0].arguments
   assert.equal(file, '/usr/bin/security')
-  assert.deepEqual(args, ['find-generic-password', '-s', 'gemini', '-a', 'antigravity'])
+  assert.deepEqual(args, ['find-generic-password', '-s', 'gemini', '-a', 'antigravity-unified'])
   assert.equal(options.stdio, 'ignore')
   assert.equal(winHit.mock.callCount(), 0, 'darwin never invokes Windows cmdkey')
   assert.equal(await probeSignIn(agy, signedIn, { home: emptyHome, platform: 'darwin', spawnKeychain: miss, spawnWinCred: winHit }), null)
   assert.equal(winHit.mock.callCount(), 0, 'darwin never invokes Windows cmdkey even after keychain miss')
 
+  // The unified Google session (agy 1.5.32) replaced the old Keychain account;
+  // an account still holding the old item stays signed in.
+  const oldAccountOnly = t.mock.fn((_file, spawnArgs, spawnOptions) => spawn(
+    process.execPath,
+    ['-e', 'process.exit(process.argv[1] === "antigravity" ? 0 : 44)', spawnArgs[4]],
+    spawnOptions,
+  ))
+  assert.equal(await probeSignIn(agy, signedIn, { home: emptyHome, platform: 'darwin', spawnKeychain: oldAccountOnly, spawnWinCred: winMiss }), true)
+  assert.deepEqual(oldAccountOnly.mock.calls.map(c => c.arguments[1][4]), ['antigravity-unified', 'antigravity'])
+
   const unavailable = t.mock.fn((_file, _args, options) => spawn(join(process.execPath, 'missing'), [], options))
   assert.equal(await probeSignIn(agy, signedIn, { home: emptyHome, platform: 'darwin', spawnKeychain: unavailable, spawnWinCred: winHit }), null)
 
-  // Windows Credential Manager (`zalando/go-keyring` -> `gemini:antigravity`)
+  // Windows Credential Manager (`zalando/go-keyring` -> `gemini:antigravity-unified` or `gemini:antigravity`)
   assert.equal(await probeSignIn(agy, signedIn, { home: emptyHome, platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, spawnKeychain: hit, spawnWinCred: winHit }), true)
   assert.equal(hit.mock.callCount(), 1, 'win32 never invokes macOS Keychain')
   const [winFile, winArgs, winOpts] = winHit.mock.calls[0].arguments
@@ -331,7 +341,7 @@ test('Antigravity detects sign-in via macOS Keychain, Windows Credential Manager
     return spawn(process.execPath, ['-e', 'process.stdout.write(process.argv[1])', '\nCurrently stored credentials:\n\n    Target: LegacyGeneric:target=gemini:antigravity\n'], opts)
   })
   assert.equal(await probeSignIn(agy, signedIn, { home: emptyHome, platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, spawnWinCred: enoentThenHit }), true)
-  assert.deepEqual(enoentThenHit.mock.calls.map(c => c.arguments[0]), ['C:\\Windows\\System32\\cmdkey.exe', 'cmdkey.exe'])
+  assert.deepEqual(enoentThenHit.mock.calls.map(c => c.arguments[0]), ['C:\\Windows\\System32\\cmdkey.exe', 'cmdkey.exe', 'C:\\Windows\\System32\\cmdkey.exe', 'cmdkey.exe'])
 
   // Non-zero exit or spawn error from cmdkey is inconclusive (null), never false
   assert.equal(await probeSignIn(agy, signedIn, { home: emptyHome, platform: 'win32', env: {}, spawnWinCred: fromStdout('', 1) }), null)
@@ -340,11 +350,11 @@ test('Antigravity detects sign-in via macOS Keychain, Windows Credential Manager
   // Linux never invokes either OS keychain helper
   assert.equal(await probeSignIn(agy, signedIn, { home: emptyHome, platform: 'linux', spawnKeychain: hit, spawnWinCred: winHit }), null)
   assert.equal(hit.mock.callCount(), 1)
-  assert.equal(winHit.mock.callCount(), 1)
+  assert.equal(winHit.mock.callCount(), 2)
 
   // Isolated profile never reads global Windows Credential Manager
   assert.equal(await probeSignIn(agy, signedIn, { home: emptyHome, platform: 'win32', isolated: true, spawnKeychain: hit, spawnWinCred: winHit }), null)
-  assert.equal(winHit.mock.callCount(), 1)
+  assert.equal(winHit.mock.callCount(), 2)
 
   // File fallbacks: CLI `antigravity-oauth-token` and legacy `acp_token.json`
   const home = join(root, 'home')

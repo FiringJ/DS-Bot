@@ -485,6 +485,8 @@ test('Devin, Cursor, and Antigravity adapters expose verified platform capabilit
   assert.equal(ACCOUNT_ADAPTERS.antigravity.capabilities({ isGlobal: true }).namedAccounts, true)
   assert.equal(ACCOUNT_ADAPTERS.antigravity.capabilities({ isGlobal: true }).logout, false, 'global Antigravity does not offer logout over shared OS keyring')
   assert.equal(ACCOUNT_ADAPTERS.antigravity.capabilities({ isGlobal: false }).logout, true, 'named Antigravity profile supports isolated file logout')
+  assert.deepEqual(ACCOUNT_ADAPTERS.antigravity.loginArgs({ id: 'antigravity' }, { version: '1.5.32' }), ['login', '--no-browser'])
+  assert.deepEqual(ACCOUNT_ADAPTERS.antigravity.loginArgs({ id: 'antigravity' }, { version: '1.5.29' }), ['acp', '--login'])
   assert.deepEqual(ACCOUNT_ADAPTERS.antigravity.loginArgs({ id: 'antigravity' }), ['acp', '--login'])
   assert.deepEqual(
     ACCOUNT_ADAPTERS.antigravity.loginArgs({ id: 'antigravity', profile: true, profileDir: '/tmp/agy-p1' }),

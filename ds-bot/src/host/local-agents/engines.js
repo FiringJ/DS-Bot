@@ -93,7 +93,7 @@ const CLIS = {
   'copilot-cli': { name: 'GitHub Copilot', kind: 'acp', command: 'copilot', args: ['--acp'], version: ['--version'], signIn: 'copilot' },
   'gemini-cli': { name: 'Gemini CLI', kind: 'acp', command: 'gemini', args: ['--acp'], version: ['--version'], signIn: 'gemini', signedIn: { file: ['.gemini', 'oauth_creds.json'] } },
   'antigravity': {
-    name: 'Antigravity', kind: 'acp', command: 'agy', args: ['acp'], version: ['--version'], signIn: 'agy acp --login',
+    name: 'Antigravity', kind: 'acp', command: 'agy', args: ['acp'], version: ['--version'], signIn: 'agy login',
     profileIsolation: true,
     defaultConfigDir: ['.gemini'],
     // agy retries a silent model stream after its own ten-minute timeout without
@@ -101,23 +101,30 @@ const CLIS = {
     // past the idle deadline so the backoff and the retried reply can still land.
     turnIdleGraceMs: 2 * 60_000,
     quota: { minVersion: '1.5.20', probe: probeAntigravityQuota },
-    // Antigravity stores OAuth credentials via go-keyring: macOS Keychain
-    // (`gemini` / `antigravity`) on macOS and Windows Credential Manager
-    // (`gemini:antigravity`) on Windows. When the OS keyring is unavailable or
+    // Antigravity stores OAuth credentials via go-keyring. agy 1.5.32's unified
+    // Google session writes macOS Keychain (`gemini` / `antigravity-unified`) and
+    // Windows Credential Manager (`gemini:antigravity-unified`); older builds use
+    // `antigravity` / `gemini:antigravity`. When the OS keyring is unavailable or
     // locked, it falls back to file-backed token storage.
     signedIn: {
-      macKeychain: { service: 'gemini', account: 'antigravity' },
+      macKeychain: { service: 'gemini', account: 'antigravity-unified' },
       fallback: {
-        winCred: { target: 'gemini:antigravity' },
+        macKeychain: { service: 'gemini', account: 'antigravity' },
         fallback: {
-          platformFile: {
-            default: { path: ['.gemini', 'antigravity-cli', 'antigravity-oauth-token'] },
-            stringGroups: [[['refresh_token']], [['token', 'refresh_token']]],
-          },
+          winCred: { target: 'gemini:antigravity-unified' },
           fallback: {
-            platformFile: {
-              default: { path: ['.gemini', 'antigravity-acp', 'acp_token.json'] },
-              stringGroups: [[['refresh_token']], [['token', 'refresh_token']]],
+            winCred: { target: 'gemini:antigravity' },
+            fallback: {
+              platformFile: {
+                default: { path: ['.gemini', 'antigravity-cli', 'antigravity-oauth-token'] },
+                stringGroups: [[['refresh_token']], [['token', 'refresh_token']]],
+              },
+              fallback: {
+                platformFile: {
+                  default: { path: ['.gemini', 'antigravity-acp', 'acp_token.json'] },
+                  stringGroups: [[['refresh_token']], [['token', 'refresh_token']]],
+                },
+              },
             },
           },
         },
@@ -744,6 +751,16 @@ export function grokSocketIsolationAvailable(version) {
   if (typeof version !== 'string' || version.trim() === '') return false
   if (!/(\d+)\.(\d+)(?:\.(\d+))?/.test(version)) return false
   return compareVersions(version, MIN_GROK_SOCKET_VERSION) >= 0
+}
+
+// agy 1.5.30's Unified Google Session replaced `acp --login` with `agy login`
+// and moved the Keychain account; older builds reject `login` as unknown.
+export const MIN_ANTIGRAVITY_UNIFIED_VERSION = '1.5.30'
+
+export function antigravityUnifiedLoginAvailable(version) {
+  if (typeof version !== 'string' || version.trim() === '') return false
+  if (!/(\d+)\.(\d+)(?:\.(\d+))?/.test(version)) return false
+  return compareVersions(version, MIN_ANTIGRAVITY_UNIFIED_VERSION) >= 0
 }
 
 export function engineOf(route, custom = [], profiles = [], { home, platform = process.platform } = {}) {
