@@ -514,7 +514,7 @@ test('CodeBuddy Code is signed in while its session file holds a login and it ha
   }
 })
 
-test('Local Agents detects Qoder CN sign-in without using its credential for global Qoder (#2179)', async (t) => {
+test('Local Agents detects Qoder CN and global Qoder sign-in from their own credential files (#2179)', async (t) => {
   const home = mkdtempSync(join(tmpdir(), 'dsb-qoder-'))
   const route = 'local-qoder'
   const qoder = ENGINES[route]
@@ -559,6 +559,13 @@ test('Local Agents detects Qoder CN sign-in without using its credential for glo
   }
   selectCli('qodercli')
   assert.equal((await refresh()).signedIn, null)
+
+  // Global Qoder CLI 1.x keeps its login in ~/.qoder/.auth/user (the CN file never counts for it).
+  mkdirSync(join(home, '.qoder', '.auth'), { recursive: true })
+  writeFileSync(join(home, '.qoder', '.auth', 'user'), 'fixture')
+  assert.equal((await refresh()).signedIn, true)
+  selectCli('qoderclicn')
+  assert.equal((await refresh()).signedIn, true, 'CN command keeps reading its own file')
 })
 
 test('AgentBadge adapts dark monochrome SVG logos to theme ink and preserves brand colors', () => {
