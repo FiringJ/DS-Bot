@@ -492,6 +492,10 @@ test('Devin, Cursor, and Antigravity adapters expose verified platform capabilit
     ACCOUNT_ADAPTERS.antigravity.loginArgs({ id: 'antigravity', profile: true, profileDir: '/tmp/agy-p1' }),
     ['acp', '--gemini-dir', '/tmp/agy-p1', '--app-data-dir', 'antigravity-acp', '--login'],
   )
+  assert.deepEqual(
+    ACCOUNT_ADAPTERS.antigravity.loginArgs({ id: 'antigravity', profile: true, profileDir: '/tmp/agy-p1' }, { version: '1.5.32' }),
+    ['acp', '--gemini-dir', '/tmp/agy-p1', '--app-data-dir', 'antigravity-acp', '--login'],
+  )
 })
 
 test('manager Antigravity profile accepts long callback URL (>512 chars), verifies token file, reads email, and logs out safely', async (t) => {

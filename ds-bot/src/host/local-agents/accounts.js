@@ -430,6 +430,9 @@ export class CliAccountAdapter {
     if (this.loginFlow === undefined) return undefined
     if (this.id === 'antigravity' && spec?.profile === true) {
       if (typeof spec.profileDir !== 'string' || spec.profileDir.trim() === '') return undefined
+      // `agy login` (1.5.30+) does not accept `--gemini-dir`/`--app-data-dir`;
+      // isolated profiles set AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1, which keeps
+      // `acp --login` working even when a global unified Google session is active.
       return ['acp', '--gemini-dir', spec.profileDir, '--app-data-dir', ANTIGRAVITY_APP_DATA_DIR, '--login']
     }
     if (this.id === 'antigravity') {
